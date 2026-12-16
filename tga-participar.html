@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bolão TGA · Central KouGa</title>
+  <link rel="stylesheet" href="./assets/css/kouga.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./assets/icons/icon.svg" alt="KouGa" />
+      <div>
+        <div class="brand-title">🏆 Bolão TGA · KouGa</div>
+        <div class="brand-sub">Envie seus palpites para a live</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:720px;">
+    <div class="card">
+      <h2>Seus Palpites</h2>
+      <label class="field">
+        <span>Seu nome / nick na Twitch</span>
+        <input id="p-nome" type="text" placeholder="Ex: SeuNick" />
+      </label>
+      <div id="cats-form"></div>
+      <button id="btn-send" class="btn-primary" style="width:100%;margin-top:12px;">Enviar Palpites para o Bolão</button>
+      <p id="send-msg" class="muted-text" style="margin-top:10px;text-align:center;"></p>
+    </div>
+  </main>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { getSupabase, createRealtimeBus, showToast, isConfigured } from "./assets/js/supabase-client.js";
+    import { TGA_DEFAULT } from "./assets/js/tga-data.js";
+
+    let sb = null;
+    let bus = null;
+    let tga = structuredClone(TGA_DEFAULT);
+    const palpites = {};
+
+    function renderForm() {
+      const wrap = document.getElementById("cats-form");
+      wrap.innerHTML = "";
+      for (const cat of tga.categorias) {
+        const div = document.createElement("div");
+        div.style.marginBottom = "14px";
+        div.innerHTML = `<label class="field"><span><b>${cat.nome}</b></span>
+          <select data-cat="${cat.id}">
+            <option value="">-- Escolha um indicado --</option>
+            ${(cat.indicados || []).map((i) => `<option value="${i}">${i}</option>`).join("")}
+          </select></label>`;
+        div.querySelector("select").onchange = (e) => { palpites[cat.id] = e.target.value; };
+        wrap.appendChild(div);
+      }
+    }
+
+    document.getElementById("btn-send").onclick = async () => {
+      const nome = document.getElementById("p-nome").value.trim();
+      if (!nome) return showToast("Digite seu nome ou nick!");
+      const { error } = await sb.from("bolao_participantes").insert({
+        evento_id: "tga",
+        nome,
+        palpites
+      });
+      if (error) return showToast("Erro ao enviar: " + error.message);
+      if (bus) bus.send("tga_bolao_new", { nome });
+      document.getElementById("send-msg").innerHTML = `<b style="color:var(--ok);">Palpites enviados com sucesso, ${nome}! Boa sorte na live!</b>`;
+      document.getElementById("btn-send").disabled = true;
+    };
+
+    async function boot() {
+      if (!isConfigured()) return;
+      sb = getSupabase();
+      const { data } = await sb.from("eventos").select("dados").eq("id", "tga").maybeSingle();
+      if (data?.dados && Array.isArray(data.dados.categorias)) tga = data.dados;
+      renderForm();
+      bus = createRealtimeBus(() => {});
+    }
+    boot();
+  </script>
+</body>
+</html>

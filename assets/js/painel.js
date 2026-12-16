@@ -30,6 +30,8 @@ document.getElementById("resgates-url").value = baseUrl + "resgates.html";
 document.getElementById("portao-url").value = baseUrl + "portao.html";
 document.getElementById("duelo-url").value = baseUrl + "duelo.html";
 document.getElementById("sakura-url").value = baseUrl + "sakura.html";
+document.getElementById("wwe-obs-url").value = baseUrl + "wwe.html?obs=1";
+document.getElementById("tga-obs-url").value = baseUrl + "tga-obs.html";
 
 function copyInput(id) {
   navigator.clipboard.writeText(document.getElementById(id).value);

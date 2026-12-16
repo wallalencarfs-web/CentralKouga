@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Palpites WWE · Central KouGa</title>
+  <link rel="stylesheet" href="./assets/css/kouga.css" />
+  <style>
+    body.obs-mode {
+      background: transparent !important;
+      overflow: hidden;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .obs-stage {
+      width: 100%;
+      height: 100vh;
+      padding: 28px 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: radial-gradient(circle at 50% 20%, rgba(42, 12, 18, 0.94), rgba(10, 10, 14, 0.96));
+      border: 3px solid var(--gold);
+      box-sizing: border-box;
+    }
+    .obs-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid rgba(212, 175, 55, 0.35);
+      padding-bottom: 14px;
+    }
+    .obs-brand {
+      font-family: var(--font-display);
+      font-size: 2.2rem;
+      color: var(--gold);
+    }
+    .obs-score {
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: rgba(201, 42, 42, 0.25);
+      border: 2px solid var(--crimson-bright);
+      padding: 8px 22px;
+      border-radius: 999px;
+    }
+    .ring-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      text-align: center;
+    }
+    .match-title {
+      font-size: 1.5rem;
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+    }
+    .versus-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+      width: 100%;
+    }
+    .fighter-card {
+      flex: 1;
+      max-width: 440px;
+      padding: 26px 20px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 3px solid rgba(255, 255, 255, 0.14);
+      position: relative;
+    }
+    .fighter-card.palpite { border-color: var(--gold); box-shadow: 0 0 28px rgba(212, 175, 55, 0.35); }
+    .fighter-card.vencedor { border-color: var(--ok); background: rgba(47, 179, 68, 0.16); box-shadow: 0 0 30px rgba(47, 179, 68, 0.4); }
+    .fighter-sil { font-size: 4.5rem; line-height: 1; margin-bottom: 10px; }
+    .fighter-name { font-family: var(--font-display); font-size: 2.1rem; color: #fff; }
+    .vs-badge {
+      font-family: var(--font-display);
+      font-size: 3rem;
+      color: var(--crimson-bright);
+      text-shadow: 0 0 18px rgba(224, 49, 49, 0.7);
+    }
+    .tag-row { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+    .match-item {
+      padding: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .match-item.ativa { border-color: var(--gold); }
+  </style>
+</head>
+<body>
+  <!-- MODO OBS (?obs=1) -->
+  <div id="obs-view" class="obs-stage hidden">
+    <div class="obs-header">
+      <div>
+        <div id="obs-evento" class="obs-brand">WWE · Palpites KouGa</div>
+        <div id="obs-sub" class="muted-text" style="font-size:1.1rem;">Card ao vivo</div>
+      </div>
+      <div id="obs-placar" class="obs-score">Acertos: 0 / 0</div>
+    </div>
+    <div id="obs-ring" class="ring-box">
+      <div class="muted-text" style="font-size:1.5rem;">Selecione uma luta no painel para exibir no ringue.</div>
+    </div>
+    <div id="obs-footer" style="text-align:center;font-size:1rem;color:var(--text-muted);">
+      Central KouGa Cloud · Palpites WWE
+    </div>
+  </div>
+
+  <!-- MODO EDITOR (PC / Celular) -->
+  <div id="editor-view">
+    <header class="topbar">
+      <div class="brand">
+        <a href="./index.html" class="btn btn-sm">← Central</a>
+        <div>
+          <div class="brand-title">🤼 Palpites WWE</div>
+          <div class="brand-sub">RAW · SmackDown · NXT · PLEs</div>
+        </div>
+      </div>
+      <div class="status-group">
+        <span id="ed-placar" class="pill ok">Acertos: 0 / 0</span>
+        <a href="./wwe.html?obs=1" target="_blank" class="btn btn-gold btn-sm">Abrir Tela OBS</a>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Evento &amp; Nova Luta</h2>
+          <label class="field">
+            <span>Evento atual</span>
+            <input id="wwe-evento" type="text" placeholder="Ex: WrestleMania / RAW / SmackDown" />
+          </label>
+          <label class="field">
+            <span>Título / Estipulação da Luta</span>
+            <input id="luta-titulo" type="text" placeholder="Ex: Main Event · Cinturão Mundial" />
+          </label>
+          <div class="row" style="margin-bottom:12px;">
+            <input id="luta-a" type="text" placeholder="Lutador / Dupla A" style="flex:1;" />
+            <span style="color:var(--crimson-bright);font-weight:700;">VS</span>
+            <input id="luta-b" type="text" placeholder="Lutador / Dupla B" style="flex:1;" />
+          </div>
+          <div class="row">
+            <button id="btn-add-luta" class="btn-primary">+ Adicionar Luta</button>
+            <button id="btn-save-ev" class="btn-gold">Salvar Evento</button>
+            <button id="btn-clear-card" class="btn-danger btn-sm">Limpar Card</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Card de Lutas (Clique em "Mostrar no OBS")</h2>
+          <div id="card-list"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { getSupabase, createRealtimeBus, showToast, isConfigured } from "./assets/js/supabase-client.js";
+
+    const isObs = new URLSearchParams(location.search).get("obs") === "1";
+    const obsView = document.getElementById("obs-view");
+    const editorView = document.getElementById("editor-view");
+
+    if (isObs) {
+      document.body.classList.add("obs-mode");
+      obsView.classList.remove("hidden");
+      editorView.classList.add("hidden");
+    }
+
+    let sb = null;
+    let bus = null;
+    let state = {
+      evento: "WWE · Monday Night RAW",
+      lutaAtivaId: null,
+      lutas: []
+    };
+
+    function calcPlacar() {
+      const decididas = state.lutas.filter((l) => l.vencedor);
+      const acertos = decididas.filter((l) => l.palpite && l.palpite === l.vencedor).length;
+      return { acertos, total: decididas.length };
+    }
+
+    function renderObs() {
+      const { acertos, total } = calcPlacar();
+      document.getElementById("obs-evento").textContent = state.evento || "WWE · Palpites KouGa";
+      document.getElementById("obs-placar").textContent = `Acertos: ${acertos} / ${total}`;
+
+      const luta = state.lutas.find((l) => l.id === state.lutaAtivaId) || state.lutas[0];
+      const ring = document.getElementById("obs-ring");
+      if (!luta) {
+        ring.innerHTML = `<div class="muted-text" style="font-size:1.4rem;">Aguardando lutas no card...</div>`;
+        return;
+      }
+
+      const cardSide = (lado, nome) => {
+        const isPalp = luta.palpite === lado;
+        const isWin = luta.vencedor === lado;
+        return `
+          <div class="fighter-card ${isPalp ? "palpite" : ""} ${isWin ? "vencedor" : ""}">
+            <div class="fighter-sil">🤼</div>
+            <div class="fighter-name">${nome}</div>
+            <div class="tag-row">
+              ${isPalp ? '<span class="pill warn">⭐ PALPITE KOUGA</span>' : ""}
+              ${isWin ? '<span class="pill ok">🏆 VENCEDOR</span>' : ""}
+            </div>
+          </div>`;
+      };
+
+      ring.innerHTML = `
+        <div class="match-title">${luta.titulo || "Luta do Card"}</div>
+        <div class="versus-row">
+          ${cardSide("A", luta.a)}
+          <div class="vs-badge">VS</div>
+          ${cardSide("B", luta.b)}
+        </div>`;
+    }
+
+    function renderEditor() {
+      if (isObs) return;
+      document.getElementById("wwe-evento").value = state.evento || "";
+      const { acertos, total } = calcPlacar();
+      document.getElementById("ed-placar").textContent = `Acertos: ${acertos} / ${total}`;
+
+      const list = document.getElementById("card-list");
+      list.innerHTML = "";
+      if (!state.lutas.length) {
+        list.innerHTML = `<p class="muted-text">Nenhuma luta no card ainda.</p>`;
+        return;
+      }
+
+      for (const l of state.lutas) {
+        const div = document.createElement("div");
+        div.className = "match-item" + (l.id === state.lutaAtivaId ? " ativa" : "");
+        div.innerHTML = `
+          <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+            <b>${l.titulo || "Luta"}</b>
+            <div class="row">
+              <button class="btn-sm btn-gold" data-act="obs">${l.id === state.lutaAtivaId ? "NO OBS" : "Mostrar no OBS"}</button>
+              <button class="btn-sm btn-danger" data-act="del">✕</button>
+            </div>
+          </div>
+          <div style="margin-bottom:8px;font-size:0.95rem;"><b>${l.a}</b> vs <b>${l.b}</b></div>
+          <div class="row" style="font-size:0.8rem;">
+            <span class="muted-text">Palpite:</span>
+            <button class="btn-sm ${l.palpite === "A" ? "btn-primary" : ""}" data-palp="A">${l.a}</button>
+            <button class="btn-sm ${l.palpite === "B" ? "btn-primary" : ""}" data-palp="B">${l.b}</button>
+            <span class="muted-text" style="margin-left:8px;">Vencedor:</span>
+            <button class="btn-sm ${l.vencedor === "A" ? "btn-gold" : ""}" data-win="A">${l.a}</button>
+            <button class="btn-sm ${l.vencedor === "B" ? "btn-gold" : ""}" data-win="B">${l.b}</button>
+          </div>`;
+
+        div.querySelector('[data-act="obs"]').onclick = () => { state.lutaAtivaId = l.id; persist(); };
+        div.querySelector('[data-act="del"]').onclick = () => { state.lutas = state.lutas.filter((x) => x.id !== l.id); persist(); };
+        div.querySelectorAll("[data-palp]").forEach((b) => b.onclick = () => { l.palpite = b.dataset.palp; persist(); });
+        div.querySelectorAll("[data-win]").forEach((b) => b.onclick = () => { l.vencedor = l.vencedor === b.dataset.win ? null : b.dataset.win; persist(); });
+        list.appendChild(div);
+      }
+    }
+
+    async function persist() {
+      renderEditor();
+      renderObs();
+      if (sb) {
+        await sb.from("eventos").upsert({ id: "wwe", dados: state, atualizado_em: new Date().toISOString() });
+      }
+      if (bus) bus.send("wwe_update", state);
+    }
+
+    if (!isObs) {
+      document.getElementById("btn-save-ev").onclick = () => {
+        state.evento = document.getElementById("wwe-evento").value.trim() || "WWE";
+        persist();
+        showToast("Evento WWE salvo!");
+      };
+      document.getElementById("btn-add-luta").onclick = () => {
+        const a = document.getElementById("luta-a").value.trim();
+        const b = document.getElementById("luta-b").value.trim();
+        if (!a || !b) return showToast("Informe os dois lutadores.");
+        const nova = {
+          id: "l_" + Date.now(),
+          titulo: document.getElementById("luta-titulo").value.trim() || "Luta",
+          a, b, palpite: null, vencedor: null
+        };
+        state.lutas.push(nova);
+        state.lutaAtivaId = nova.id;
+        document.getElementById("luta-a").value = "";
+        document.getElementById("luta-b").value = "";
+        document.getElementById("luta-titulo").value = "";
+        persist();
+      };
+      document.getElementById("btn-clear-card").onclick = () => {
+        if (!confirm("Limpar todas as lutas do card?")) return;
+        state.lutas = [];
+        state.lutaAtivaId = null;
+        persist();
+      };
+    }
+
+    async function boot() {
+      if (!isConfigured()) return;
+      sb = getSupabase();
+      const { data } = await sb.from("eventos").select("dados").eq("id", "wwe").maybeSingle();
+      if (data?.dados && Array.isArray(data.dados.lutas)) state = data.dados;
+      renderEditor();
+      renderObs();
+      bus = createRealtimeBus((p) => {
+        if (p.tipo === "wwe_update" && p.dados) {
+          state = p.dados;
+          renderEditor();
+          renderObs();
+        }
+      });
+    }
+    boot();
+  </script>
+</body>
+</html>

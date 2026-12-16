@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TGA &amp; Bolão · Central KouGa</title>
+  <link rel="stylesheet" href="./assets/css/kouga.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a href="./index.html" class="btn btn-sm">← Central</a>
+      <div>
+        <div class="brand-title">🏆 The Game Awards · Bolão</div>
+        <div class="brand-sub">Palpites, Vencedores e Ranking em Tempo Real</div>
+      </div>
+    </div>
+    <div class="status-group">
+      <span id="tga-placar" class="pill ok">KouGa: 0 / 0</span>
+      <button id="btn-toggle-obs" class="btn-danger btn-sm">Desativar no OBS</button>
+      <a href="./tga-participar.html" target="_blank" class="btn btn-gold btn-sm">Link Público do Bolão</a>
+      <a href="./tga-obs.html" target="_blank" class="btn btn-sm">Tela OBS</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          Categorias (<span id="cat-pos">1/1</span>)
+          <div class="row">
+            <button id="btn-prev" class="btn-sm">◀</button>
+            <button id="btn-next" class="btn-sm">▶</button>
+          </div>
+        </h2>
+        <h3 id="cat-nome" style="color:var(--gold);font-family:var(--font-display);font-size:1.35rem;"></h3>
+        <div id="ind-list"></div>
+        <hr style="border-color:var(--border-soft);margin:16px 0;" />
+        <h3>Editar Indicados desta Categoria</h3>
+        <textarea id="edit-indicados" rows="4" placeholder="Um indicado por linha"></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button id="btn-save-ind" class="btn-primary btn-sm">Salvar Indicados</button>
+          <button id="btn-add-cat" class="btn-sm">+ Nova Categoria</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          Ranking do Bolão (<span id="bolao-count">0</span> participantes)
+          <button id="btn-reload-bolao" class="btn-sm">Atualizar</button>
+        </h2>
+        <p class="muted-text">Quem entra pelo link público (<code>tga-participar.html</code>) aparece aqui automaticamente.</p>
+        <div id="bolao-ranking"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { getSupabase, createRealtimeBus, showToast, isConfigured } from "./assets/js/supabase-client.js";
+    import { TGA_DEFAULT } from "./assets/js/tga-data.js";
+
+    let sb = null;
+    let bus = null;
+    let tga = structuredClone(TGA_DEFAULT);
+    let participantes = [];
+
+    function currentCat() {
+      return tga.categorias[tga.categoriaIdx] || tga.categorias[0];
+    }
+
+    function render() {
+      const cat = currentCat();
+      document.getElementById("cat-pos").textContent = `${tga.categoriaIdx + 1}/${tga.categorias.length}`;
+      document.getElementById("cat-nome").textContent = cat.nome;
+      document.getElementById("edit-indicados").value = (cat.indicados || []).join("
+");
+
+      const decididas = tga.categorias.filter((c) => c.vencedor);
+      const acertos = decididas.filter((c) => c.palpite && c.palpite === c.vencedor).length;
+      document.getElementById("tga-placar").textContent = `KouGa: ${acertos} / ${decididas.length}`;
+
+      const btnObs = document.getElementById("btn-toggle-obs");
+      btnObs.textContent = tga.ativo ? "Desativar no OBS" : "Reativar no OBS";
+      btnObs.className = tga.ativo ? "btn-danger btn-sm" : "btn-gold btn-sm";
+
+      const list = document.getElementById("ind-list");
+      list.innerHTML = "";
+      for (const ind of cat.indicados || []) {
+        const votos = participantes.filter((p) => p.palpites?.[cat.id] === ind).length;
+        const row = document.createElement("div");
+        row.className = "mixer-row";
+        row.innerHTML = `
+          <div><b>${ind}</b> <span class="muted-text">(${votos} votos no bolão)</span></div>
+          <div class="row">
+            <button class="btn-sm ${cat.palpite === ind ? "btn-primary" : ""}" data-p>Palpite</button>
+            <button class="btn-sm ${cat.vencedor === ind ? "btn-gold" : ""}" data-w>Vencedor</button>
+          </div>`;
+        row.querySelector("[data-p]").onclick = () => { cat.palpite = ind; persist(); };
+        row.querySelector("[data-w]").onclick = () => { cat.vencedor = cat.vencedor === ind ? "" : ind; persist(); };
+        list.appendChild(row);
+      }
+
+      // Ranking bolão
+      document.getElementById("bolao-count").textContent = participantes.length;
+      const ranked = participantes.map((p) => {
+        const pts = tga.categorias.filter((c) => c.vencedor && p.palpites?.[c.id] === c.vencedor).length;
+        return { nome: p.nome, pts };
+      }).sort((a, b) => b.pts - a.pts);
+
+      const rkEl = document.getElementById("bolao-ranking");
+      rkEl.innerHTML = ranked.length
+        ? ranked.map((r, i) => `<div class="mixer-row"><div><b>#${i + 1} ${r.nome}</b></div><div><b>${r.pts} acertos</b></div></div>`).join("")
+        : `<p class="muted-text">Nenhum participante enviou palpites ainda.</p>`;
+    }
+
+    async function persist() {
+      render();
+      if (sb) await sb.from("eventos").upsert({ id: "tga", dados: tga, atualizado_em: new Date().toISOString() });
+      if (bus) bus.send("tga_update", tga);
+    }
+
+    async function loadBolao() {
+      if (!sb) return;
+      const { data } = await sb.from("bolao_participantes").select("*").eq("evento_id", "tga");
+      participantes = data || [];
+      render();
+    }
+
+    document.getElementById("btn-prev").onclick = () => {
+      tga.categoriaIdx = (tga.categoriaIdx - 1 + tga.categorias.length) % tga.categorias.length;
+      persist();
+    };
+    document.getElementById("btn-next").onclick = () => {
+      tga.categoriaIdx = (tga.categoriaIdx + 1) % tga.categorias.length;
+      persist();
+    };
+    document.getElementById("btn-toggle-obs").onclick = () => {
+      tga.ativo = !tga.ativo;
+      persist();
+      showToast(tga.ativo ? "TGA reativado no OBS!" : "TGA ocultado no OBS!");
+    };
+    document.getElementById("btn-save-ind").onclick = () => {
+      const lines = document.getElementById("edit-indicados").value.split("
+").map((s) => s.trim()).filter(Boolean);
+      if (lines.length) {
+        currentCat().indicados = lines;
+        persist();
+        showToast("Indicados atualizados!");
+      }
+    };
+    document.getElementById("btn-add-cat").onclick = () => {
+      const nome = prompt("Nome da nova categoria:");
+      if (!nome) return;
+      tga.categorias.push({ id: "cat_" + Date.now(), nome, indicados: ["Indicado 1", "Indicado 2"], palpite: "", vencedor: "" });
+      tga.categoriaIdx = tga.categorias.length - 1;
+      persist();
+    };
+    document.getElementById("btn-reload-bolao").onclick = loadBolao;
+
+    async function boot() {
+      if (!isConfigured()) return;
+      sb = getSupabase();
+      const { data } = await sb.from("eventos").select("dados").eq("id", "tga").maybeSingle();
+      if (data?.dados && Array.isArray(data.dados.categorias)) tga = data.dados;
+      await loadBolao();
+      bus = createRealtimeBus((p) => {
+        if (p.tipo === "tga_update" && p.dados) { tga = p.dados; render(); }
+        if (p.tipo === "tga_bolao_new") loadBolao();
+      });
+    }
+    boot();
+  </script>
+</body>
+</html>

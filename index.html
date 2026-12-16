@@ -15,7 +15,7 @@
       <img src="./assets/icons/icon.svg" alt="KouGa" />
       <div>
         <div class="brand-title">コウガ · Central KouGa</div>
-        <div class="brand-sub">Cloud Edition · Fase 3</div>
+        <div class="brand-sub">Cloud Edition · Completo (Fase 4)</div>
       </div>
     </div>
 
@@ -38,6 +38,7 @@
     <button class="tab" data-tab="jogos">Jogos</button>
     <button class="tab" data-tab="resgates">Resgates</button>
     <button class="tab" data-tab="selos">Teste &amp; Selos</button>
+    <button class="tab" data-tab="eventos">WWE &amp; TGA</button>
     <button class="tab" data-tab="deck">Deck &amp; Celular</button>
     <button class="tab" data-tab="urls">Fontes do OBS</button>
   </nav>
@@ -247,6 +248,30 @@
         </div>
       </section>
 
+      
+      <!-- ABA EVENTOS (WWE & TGA) -->
+      <section id="tab-eventos" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h2>🤼 Palpites WWE</h2>
+            <p class="muted-text">Monte o card de RAW, SmackDown, NXT e PLEs, marque seu palpite e o vencedor em tempo real. Ideal para a overlay de React (1376 × 774).</p>
+            <div class="row">
+              <a href="./wwe.html" class="btn btn-primary">Abrir Painel WWE</a>
+              <a href="./wwe.html?obs=1" target="_blank" class="btn btn-gold">Tela OBS (1376×774)</a>
+            </div>
+          </div>
+          <div class="card">
+            <h2>🏆 The Game Awards &amp; Bolão</h2>
+            <p class="muted-text">Marque palpites e vencedores do TGA e receba os palpites do chat direto no banco de dados sem precisar colar códigos.</p>
+            <div class="row">
+              <a href="./tga.html" class="btn btn-primary">Abrir Painel TGA</a>
+              <a href="./tga-participar.html" target="_blank" class="btn btn-gold">Link Público do Bolão</a>
+              <a href="./tga-obs.html" target="_blank" class="btn btn-sm">Tela OBS</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ABA DECK -->
       <section id="tab-deck" class="tab-panel hidden">
         <div class="grid-2">
@@ -280,6 +305,8 @@
           <label class="field"><span>Atravesse o Portão (1920 × 1080)</span><input id="portao-url" type="text" readonly /></label>
           <label class="field"><span>Duelo de Katana (1920 × 1080)</span><input id="duelo-url" type="text" readonly /></label>
           <label class="field"><span>Chuva de Sakura (1920 × 1080)</span><input id="sakura-url" type="text" readonly /></label>
+          <label class="field"><span>Palpites WWE no OBS (1376 × 774 · x 40, y 112)</span><input id="wwe-obs-url" type="text" readonly /></label>
+          <label class="field"><span>Bolão TGA no OBS (424 × 760 · ?auto=8 gira sozinho)</span><input id="tga-obs-url" type="text" readonly /></label>
         </div>
       </section>
     </div>
