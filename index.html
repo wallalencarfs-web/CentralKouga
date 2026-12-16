@@ -15,7 +15,7 @@
       <img src="./assets/icons/icon.svg" alt="KouGa" />
       <div>
         <div class="brand-title">コウガ · Central KouGa</div>
-        <div class="brand-sub">Cloud Edition · Fase 2</div>
+        <div class="brand-sub">Cloud Edition · Fase 3</div>
       </div>
     </div>
 
@@ -35,7 +35,9 @@
     <button class="tab" data-tab="twitch">Twitch &amp; Chat</button>
     <button class="tab" data-tab="alertas">Alertas</button>
     <button class="tab" data-tab="avatares">Avatares</button>
+    <button class="tab" data-tab="jogos">Jogos</button>
     <button class="tab" data-tab="resgates">Resgates</button>
+    <button class="tab" data-tab="selos">Teste &amp; Selos</button>
     <button class="tab" data-tab="deck">Deck &amp; Celular</button>
     <button class="tab" data-tab="urls">Fontes do OBS</button>
   </nav>
@@ -168,6 +170,62 @@
         </div>
       </section>
 
+      
+      <!-- ABA JOGOS -->
+      <section id="tab-jogos" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h2>⛩️ Atravesse o Portão</h2>
+            <p class="muted-text">O chat vota com <code>!1</code>, <code>!2</code> ou <code>!3</code> a cada capítulo.</p>
+            <div class="row" style="margin-bottom:10px;">
+              <button id="btn-portao-start" class="btn-primary">Iniciar Portão</button>
+              <button id="btn-portao-stop" class="btn-danger btn-sm">Parar</button>
+              <a href="./portao.html?previa=1" target="_blank" class="btn btn-sm">Prévia</a>
+            </div>
+            <p id="st-portao" class="muted-text">Parado.</p>
+          </div>
+
+          <div class="card">
+            <h2>⚔️ Duelo de Katana</h2>
+            <p class="muted-text">Ao sinal de <b>CORTE!</b>, o primeiro a digitar <code>!corta</code> vence a rodada (+15 pts).</p>
+            <div class="row" style="margin-bottom:10px;">
+              <button id="btn-duelo-start" class="btn-primary">Iniciar Duelo (3 rodadas)</button>
+              <button id="btn-duelo-stop" class="btn-danger btn-sm">Parar</button>
+              <a href="./duelo.html?previa=1" target="_blank" class="btn btn-sm">Prévia</a>
+            </div>
+            <p id="st-duelo" class="muted-text">Parado.</p>
+          </div>
+
+          <div class="card">
+            <h2>🌸 Chuva de Sakura</h2>
+            <p class="muted-text">Cada mensagem do chat solta uma pétala. Resgate "Chuva de sakura" faz chover pétalas rosa.</p>
+            <div class="row">
+              <button id="btn-sakura-rajada" class="btn-gold">Disparar Rajada de Teste</button>
+              <a href="./sakura.html?previa=1" target="_blank" class="btn btn-sm">Prévia</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA TESTE E SELOS -->
+      <section id="tab-selos" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Espectadores de Teste (Simulador)</h2>
+            <p class="muted-text">Bots virtuais conversam no chat, votam no Portão e disputam o Duelo para você testar os overlays sem estar ao vivo.</p>
+            <button id="btn-simulador" class="btn-primary">Ligar Espectadores de Teste</button>
+          </div>
+          <div class="card">
+            <h2>
+              Ranking de Selos (Nuvem)
+              <button id="btn-selos-reload" class="btn-sm">Atualizar</button>
+            </h2>
+            <p class="muted-text">▲ Sumi (0+) · ▲▲ Torii (50+) · ▲▲▲ Ouro (200+)</p>
+            <div id="selos-list"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- ABA RESGATES -->
       <section id="tab-resgates" class="tab-panel hidden">
         <div class="card">
@@ -219,6 +277,9 @@
           <label class="field"><span>Alertas (856 × 336 · Controlar áudio pelo OBS)</span><input id="alertas-url" type="text" readonly /></label>
           <label class="field"><span>Avatar PNGtuber (1920 × 1080)</span><input id="avatar-url" type="text" readonly /></label>
           <label class="field"><span>Resgates de Pontos (1920 × 1080 · Controlar áudio pelo OBS)</span><input id="resgates-url" type="text" readonly /></label>
+          <label class="field"><span>Atravesse o Portão (1920 × 1080)</span><input id="portao-url" type="text" readonly /></label>
+          <label class="field"><span>Duelo de Katana (1920 × 1080)</span><input id="duelo-url" type="text" readonly /></label>
+          <label class="field"><span>Chuva de Sakura (1920 × 1080)</span><input id="sakura-url" type="text" readonly /></label>
         </div>
       </section>
     </div>

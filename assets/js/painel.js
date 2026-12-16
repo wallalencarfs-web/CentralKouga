@@ -1,9 +1,11 @@
+import { JogosController, calcularSelo } from "./jogos-engine.js";
 import { getSupabase, getStoredConfig, isConfigured, saveLocalConfig, createRealtimeBus, showToast } from "./supabase-client.js";
 import { getTwitchCfg, saveTwitchCfg, clearTwitchToken, parseOAuthHash, startTwitchLogin, TwitchEventSubClient, createTwitchClip } from "./twitch-cloud.js";
 
 let sb = null;
 let bus = null;
 let twitchClient = null;
+let jogos = null;
 let obsState = { online: false, cenaAtual: "", cenas: [], audioInputs: [], fontesPorCena: {} };
 let selectedSceneFilter = "";
 
@@ -25,6 +27,9 @@ document.getElementById("chat-url").value = baseUrl + "chat.html";
 document.getElementById("alertas-url").value = baseUrl + "alertas.html";
 document.getElementById("avatar-url").value = baseUrl + "avatar.html";
 document.getElementById("resgates-url").value = baseUrl + "resgates.html";
+document.getElementById("portao-url").value = baseUrl + "portao.html";
+document.getElementById("duelo-url").value = baseUrl + "duelo.html";
+document.getElementById("sakura-url").value = baseUrl + "sakura.html";
 
 function copyInput(id) {
   navigator.clipboard.writeText(document.getElementById(id).value);
@@ -155,8 +160,12 @@ async function connectTwitchEventSub() {
       if (tipo === "chat_msg") {
         appendFeed(dados.nome, dados.texto);
         if (dados.mod && dados.texto.trim().toLowerCase() === "!clip") triggerClip();
+        jogos?.processarMensagem(dados);
       } else if (tipo === "resgate") {
         showToast(`🎁 Resgate: ${dados.titulo} (${dados.nome})`);
+        const rt = (dados.titulo || "").toLowerCase();
+        if (rt.includes("sakura")) jogos?.dispararRajadaSakura(dados.nome);
+        if (rt.includes("duelo")) jogos?.iniciarDuelo(3);
       }
     },
     (status, msg) => {
@@ -181,7 +190,9 @@ document.getElementById("btn-chat-test").onclick = () => {
   const nome = document.getElementById("chat-test-user").value.trim() || "KouGa";
   const texto = document.getElementById("chat-test-msg").value.trim();
   if (!texto || !bus) return;
-  bus.send("chat_msg", { nome, texto, plataforma: "teste", cor: "#d4af37" });
+  const msgObj = { uid: "teste_" + nome.toLowerCase(), nome, texto, plataforma: "teste", cor: "#d4af37" };
+  bus.send("chat_msg", msgObj);
+  jogos?.processarMensagem(msgObj);
   appendFeed(nome, texto);
   document.getElementById("chat-test-msg").value = "";
 };
@@ -319,7 +330,47 @@ async function boot() {
   appContent.classList.remove("hidden");
   startRealtime();
   loadAvatares();
+  initJogos();
   if (gotToken || getTwitchCfg().accessToken) connectTwitchEventSub();
 }
 
 boot();
+
+
+// ================= JOGOS & SELOS (FASE 3) =================
+async function loadSelos() {
+  const { data } = await sb.from("selos").select("*").order("pontos", { ascending: false }).limit(25);
+  const el = document.getElementById("selos-list");
+  if (!el) return;
+  if (!data || !data.length) {
+    el.innerHTML = '<p class="muted-text">Nenhum ponto registrado ainda.</p>';
+    return;
+  }
+  el.innerHTML = data.map((s, i) => {
+    const selo = calcularSelo(s.pontos);
+    return `<div class="mixer-row"><div><b>#${i + 1} ${s.nome}</b> <span style="color:${selo.cor};margin-left:6px;">${selo.simbolo} ${selo.nome}</span></div><div><b>${s.pontos} pts</b></div></div>`;
+  }).join("");
+}
+
+function initJogos() {
+  jogos = new JogosController({
+    sb, bus,
+    onToast: showToast,
+    onUpdate: () => {
+      document.getElementById("st-portao").textContent = jogos.portao.ativo ? `Ativo (${jogos.portao.fase} · ${jogos.portao.tempoRestante}s)` : "Parado.";
+      document.getElementById("st-duelo").textContent = jogos.duelo.ativo ? `Rodada ${jogos.duelo.rodada}/${jogos.duelo.totalRodadas} (${jogos.duelo.fase})` : "Parado.";
+    }
+  });
+  document.getElementById("btn-portao-start").onclick = () => jogos.iniciarPortao();
+  document.getElementById("btn-portao-stop").onclick = () => jogos.pararPortao();
+  document.getElementById("btn-duelo-start").onclick = () => jogos.iniciarDuelo(3);
+  document.getElementById("btn-duelo-stop").onclick = () => jogos.pararDuelo();
+  document.getElementById("btn-sakura-rajada").onclick = () => jogos.dispararRajadaSakura("KouGa");
+  document.getElementById("btn-selos-reload").onclick = loadSelos;
+  document.getElementById("btn-simulador").onclick = (e) => {
+    const on = jogos.toggleSimulador((m) => appendFeed(m.nome, m.texto));
+    e.target.textContent = on ? "Desligar Espectadores de Teste" : "Ligar Espectadores de Teste";
+    e.target.className = on ? "btn-danger" : "btn-primary";
+  };
+  loadSelos();
+}
