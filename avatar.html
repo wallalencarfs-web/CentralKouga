@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Avatar PNGtuber · Central KouGa</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: transparent;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    body.previa { background: #101016; }
+    #wrap {
+      position: relative;
+      max-height: 96vh;
+      transition: opacity 0.25s, transform 0.08s ease-out;
+    }
+    #wrap.oculto { opacity: 0; }
+    #wrap.falando { transform: translateY(-6px); }
+    #avatar-img {
+      display: block;
+      max-height: 95vh;
+      max-width: 95vw;
+      object-fit: contain;
+    }
+    #debug {
+      position: fixed; top: 10px; left: 10px;
+      background: rgba(0,0,0,0.75); color: #d4af37;
+      padding: 6px 10px; border-radius: 8px;
+      font-family: monospace; font-size: 13px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="debug">Aguardando...</div>
+  <div id="wrap"><img id="avatar-img" alt="" /></div>
+  <script src="./config.js"></script>
+  <script type="module">
+    import { getSupabase, createRealtimeBus, isConfigured } from "./assets/js/supabase-client.js";
+
+    const q = new URLSearchParams(location.search);
+    if (q.get("previa") === "1") document.body.classList.add("previa");
+    const debugEl = document.getElementById("debug");
+    if (q.get("debug") === "1") debugEl.style.display = "block";
+    const fixedAvatarId = q.get("avatar");
+
+    const wrap = document.getElementById("wrap");
+    const img = document.getElementById("avatar-img");
+
+    let avatar = null;
+    let limiar = 18;
+    let holdMs = 180;
+    let talking = false;
+    let holdTimer = null;
+    let forcedTalk = false;
+
+    function updateImage() {
+      if (!avatar) return;
+      const open = talking || forcedTalk;
+      img.src = open ? (avatar.boca_aberta_url || avatar.boca_fechada_url) : avatar.boca_fechada_url;
+      wrap.classList.toggle("falando", open);
+    }
+
+    async function loadAvatar() {
+      const sb = getSupabase();
+      if (!sb) return;
+      let query = sb.from("avatares").select("*");
+      if (fixedAvatarId) query = query.eq("id", fixedAvatarId);
+      else query = query.eq("ativo", true);
+      const { data } = await query.limit(1);
+      if (data && data[0]) {
+        avatar = data[0];
+        updateImage();
+      }
+    }
+
+    if (isConfigured()) {
+      loadAvatar();
+      createRealtimeBus((p) => {
+        if (p.tipo === "obs_voice_level") {
+          const nivel = Number(p.dados?.nivel || 0);
+          debugEl.textContent = `Voz: ${nivel}% | Limiar: ${limiar}%`;
+          if (nivel >= limiar) {
+            talking = true;
+            clearTimeout(holdTimer);
+            holdTimer = setTimeout(() => { talking = false; updateImage(); }, holdMs);
+            updateImage();
+          }
+        } else if (p.tipo === "avatar_updated") {
+          loadAvatar();
+        } else if (p.tipo === "avatar_config") {
+          if (p.dados?.limiar != null) limiar = Number(p.dados.limiar);
+          if (p.dados?.holdMs != null) holdMs = Number(p.dados.holdMs);
+        } else if (p.tipo === "avatar_force_talk") {
+          forcedTalk = Boolean(p.dados?.ativo);
+          updateImage();
+        } else if (p.tipo === "avatar_visibility") {
+          wrap.classList.toggle("oculto", !p.dados?.visivel);
+        }
+      });
+    }
+  </script>
+</body>
+</html>

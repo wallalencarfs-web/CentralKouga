@@ -15,13 +15,14 @@
       <img src="./assets/icons/icon.svg" alt="KouGa" />
       <div>
         <div class="brand-title">コウガ · Central KouGa</div>
-        <div class="brand-sub">Cloud Edition · Fase 1</div>
+        <div class="brand-sub">Cloud Edition · Fase 2</div>
       </div>
     </div>
 
     <div class="status-group">
       <span id="st-cloud" class="pill"><span class="dot"></span> Nuvem</span>
       <span id="st-obs" class="pill"><span class="dot"></span> OBS Offline</span>
+      <span id="st-twitch" class="pill"><span class="dot"></span> Twitch OFF</span>
       <span id="st-live" class="pill hidden"><span class="dot"></span> AO VIVO</span>
       <button id="btn-clip-top" class="btn-gold btn-sm">✂ Clipar 15s</button>
       <a href="./deck.html" class="btn btn-primary btn-sm">Abrir Deck</a>
@@ -31,37 +32,35 @@
 
   <nav class="tabs">
     <button class="tab active" data-tab="obs">OBS &amp; Mixer</button>
+    <button class="tab" data-tab="twitch">Twitch &amp; Chat</button>
+    <button class="tab" data-tab="alertas">Alertas</button>
+    <button class="tab" data-tab="avatares">Avatares</button>
+    <button class="tab" data-tab="resgates">Resgates</button>
     <button class="tab" data-tab="deck">Deck &amp; Celular</button>
     <button class="tab" data-tab="urls">Fontes do OBS</button>
-    <button class="tab" data-tab="proximas">Próximas Fases</button>
   </nav>
 
   <main class="container">
-    <!-- Tela de Configuração Inicial (aparece se Supabase não estiver preenchido) -->
     <section id="setup-box" class="card hidden" style="max-width:520px;margin:24px auto;">
-      <h2>Configurar Supabase (100% Gratuito)</h2>
-      <p class="muted-text">Cole a <b>Project URL</b> e a <b>anon public key</b> do seu projeto Supabase. Para deixar fixo em todos os dispositivos, cole também no arquivo <code>config.js</code>.</p>
-      <label class="field"><span>Supabase Project URL</span><input id="cfg-url" type="url" placeholder="https://xxxx.supabase.co" /></label>
-      <label class="field"><span>Supabase Anon Key</span><input id="cfg-key" type="text" placeholder="eyJhbGciOi..." /></label>
+      <h2>Configurar Supabase</h2>
+      <p class="muted-text">Cole a <b>Project URL</b> e a <b>Publishable key</b> do seu projeto Supabase.</p>
+      <label class="field"><span>Supabase Project URL</span><input id="cfg-url" type="url" /></label>
+      <label class="field"><span>Supabase Publishable Key</span><input id="cfg-key" type="text" /></label>
       <button id="btn-save-cfg" class="btn-primary" style="width:100%">Salvar e Continuar</button>
     </section>
 
-    <!-- Tela de Login -->
     <section id="login-box" class="card hidden" style="max-width:420px;margin:24px auto;">
       <h2>Entrar na Central KouGa</h2>
-      <p class="muted-text">Crie seu usuário em <b>Authentication → Users</b> no painel do Supabase e entre abaixo.</p>
       <label class="field"><span>E-mail</span><input id="in-email" type="email" /></label>
       <label class="field"><span>Senha</span><input id="in-pass" type="password" /></label>
       <button id="btn-do-login" class="btn-primary" style="width:100%">Entrar</button>
       <p id="login-msg" style="color:#ff8787;font-size:0.84rem;margin-top:8px;"></p>
     </section>
 
-    <!-- Conteúdo autenticado -->
     <div id="app-content" class="hidden">
       <!-- ABA OBS -->
       <section id="tab-obs" class="tab-panel">
         <div class="grid-2">
-          <!-- Coluna Cenas e Transmissão -->
           <div style="display:flex;flex-direction:column;gap:16px;">
             <div class="card">
               <h2>
@@ -75,19 +74,17 @@
                 <p class="muted-text">Aguardando a Doca <code>ponte.html</code> conectar no OBS...</p>
               </div>
             </div>
-
             <div class="card">
-              <h2>Transmissão &amp; Clipe (Replay Buffer)</h2>
+              <h2>Transmissão &amp; Clipe (OBS + Twitch)</h2>
               <div class="row" style="margin-bottom:10px;">
                 <button id="btn-toggle-stream" class="btn-danger">Iniciar / Parar Live</button>
                 <button id="btn-toggle-record">Iniciar / Parar Gravação</button>
-                <button id="btn-clip-obs" class="btn-gold">✂ Salvar Clipe (15s)</button>
+                <button id="btn-clip-obs" class="btn-gold">✂ Clipar 15s</button>
               </div>
               <p id="replay-info" class="muted-text" style="margin:0;">Status do Replay Buffer: aguardando OBS.</p>
+              <p id="clip-link-box" class="muted-text" style="margin-top:8px;"></p>
             </div>
           </div>
-
-          <!-- Coluna Mixer -->
           <div class="card">
             <h2>
               Mixer de Áudio
@@ -100,9 +97,94 @@
                 <button id="btn-restore-audio" class="btn-gold btn-sm hidden">Devolver o som</button>
               </div>
             </h2>
-            <div id="mixer-list">
-              <p class="muted-text">Nenhuma fonte de áudio carregada.</p>
+            <div id="mixer-list"><p class="muted-text">Nenhuma fonte de áudio carregada.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA TWITCH & CHAT -->
+      <section id="tab-twitch" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Conexão com a Twitch (Sem Servidor)</h2>
+            <p class="muted-text">No console da Twitch (<code>dev.twitch.tv/console/apps</code>), adicione o endereço desta página como <b>OAuth Redirect URL</b> e cole seu <b>Client ID</b> abaixo:</p>
+            <label class="field"><span>Twitch Client ID</span><input id="tw-client-id" type="text" placeholder="Seu Client ID público" /></label>
+            <div class="row" style="margin-bottom:10px;">
+              <button id="btn-tw-login" class="btn-primary">Conectar com a Twitch</button>
+              <button id="btn-tw-connect" class="btn-gold">Ligar EventSub</button>
+              <button id="btn-tw-logout" class="btn-danger btn-sm">Desconectar</button>
             </div>
+            <p id="tw-status-text" class="muted-text">Desconectado.</p>
+          </div>
+
+          <div class="card">
+            <h2>Chat de Teste (Envia para <code>chat.html</code>)</h2>
+            <div class="row" style="margin-bottom:10px;">
+              <input id="chat-test-user" type="text" value="KouGa" style="width:130px;" />
+              <input id="chat-test-msg" type="text" placeholder="Digite uma mensagem de teste..." style="flex:1;" />
+              <button id="btn-chat-test" class="btn-primary">Enviar</button>
+            </div>
+            <div id="chat-feed" style="height:220px;overflow-y:auto;background:#09090d;border-radius:8px;padding:10px;font-size:0.86rem;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA ALERTAS -->
+      <section id="tab-alertas" class="tab-panel hidden">
+        <div class="card">
+          <h2>Testar Alertas (Overlay 856 × 336)</h2>
+          <p class="muted-text">Os alertas reais da Twitch (seguidor, inscrição, bits, raid) entram automaticamente na fila quando o EventSub estiver ligado.</p>
+          <label class="field" style="max-width:300px;"><span>Nome para teste</span><input id="alerta-test-nome" type="text" value="VisitanteKouGa" /></label>
+          <div class="row">
+            <button class="btn-primary" data-test-alerta="seguidor">Testar Seguidor</button>
+            <button class="btn-gold" data-test-alerta="membro">Testar Membro (Sub)</button>
+            <button data-test-alerta="apoio">Testar Apoio (Bits/Raid)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA AVATARES -->
+      <section id="tab-avatares" class="tab-panel hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Novo Avatar PNGtuber</h2>
+            <label class="field"><span>Nome do Avatar</span><input id="av-nome" type="text" placeholder="Ex: Camisa Preta" /></label>
+            <label class="field"><span>Imagem Boca Fechada (PNG)</span><input id="av-fechada" type="file" accept="image/*" /></label>
+            <label class="field"><span>Imagem Boca Aberta (PNG)</span><input id="av-aberta" type="file" accept="image/*" /></label>
+            <button id="btn-av-save" class="btn-primary" style="width:100%">Salvar Avatar na Nuvem</button>
+          </div>
+          <div class="card">
+            <h2>Voz &amp; Avatares Salvos</h2>
+            <label class="field">
+              <span>Limiar de Voz (<span id="av-limiar-val">18%</span>)</span>
+              <input id="av-limiar" type="range" min="2" max="80" value="18" />
+            </label>
+            <div class="row" style="margin-bottom:14px;">
+              <button id="btn-av-talk" class="btn-gold">Segurar para falar (Teste)</button>
+              <button id="btn-av-show" class="btn-sm">Mostrar Modelo Agora</button>
+            </div>
+            <div id="av-list" class="row" style="flex-direction:column;align-items:stretch;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA RESGATES -->
+      <section id="tab-resgates" class="tab-panel hidden">
+        <div class="card">
+          <h2>Testar Resgates de Pontos (Overlay 1920 × 1080)</h2>
+          <div class="row" style="margin-bottom:12px;">
+            <input id="resg-nome" type="text" value="KouGa" style="width:160px;" placeholder="Nome" />
+            <input id="resg-texto" type="text" placeholder="Texto opcional (Reverência)" style="flex:1;" />
+          </div>
+          <div class="row">
+            <button class="btn-primary" data-resg="Kiai!">Kiai!</button>
+            <button class="btn-gold" data-resg="Gongo">Gongo</button>
+            <button data-resg="Reverência">Reverência</button>
+            <button data-resg="Raiva">💢 Raiva</button>
+            <button data-resg="Choro">😭 Choro</button>
+            <button data-resg="Amor">💖 Amor</button>
+            <button data-resg="Sono">💤 Sono</button>
+            <button data-resg="Kawarimi">🪵 Kawarimi</button>
           </div>
         </div>
       </section>
@@ -112,18 +194,14 @@
         <div class="grid-2">
           <div class="card">
             <h2>Deck no Celular (Wi-Fi ou 4G/5G)</h2>
-            <p class="muted-text">Sem firewall, sem IP local e sem Tailscale. Abra o endereço abaixo no celular e toque em <b>Editar → Instalar como app</b> para usar em tela cheia com ícone:</p>
             <div class="row" style="margin-bottom:12px;">
               <input id="deck-url-input" type="text" readonly style="flex:1" />
               <button id="btn-copy-deck" class="btn-primary">Copiar</button>
             </div>
-            <div class="row">
-              <a href="./deck.html" class="btn btn-gold">Abrir Deck agora</a>
-            </div>
+            <a href="./deck.html" class="btn btn-gold">Abrir Deck agora</a>
           </div>
           <div class="card">
             <h2>Fonte de Áudio do Deck no OBS</h2>
-            <p class="muted-text">Adicione uma única vez no OBS como <b>Fonte de Navegador</b> (300 x 100) com <b>Controlar áudio pelo OBS</b> marcado:</p>
             <div class="row">
               <input id="deck-som-url" type="text" readonly style="flex:1" />
               <button id="btn-copy-deck-som" class="btn-sm">Copiar</button>
@@ -135,26 +213,12 @@
       <!-- ABA FONTES DO OBS -->
       <section id="tab-urls" class="tab-panel hidden">
         <div class="card">
-          <h2>Configuração Única no OBS Studio (Zero Servidor Local)</h2>
-          <p class="muted-text">1. No OBS, vá em <b>Docas → Docas de navegador personalizadas</b> e adicione a Ponte abaixo:</p>
-          <div class="row" style="margin-bottom:16px;">
-            <input id="ponte-url" type="text" readonly style="flex:1" />
-            <button id="btn-copy-ponte" class="btn-primary">Copiar URL da Doca</button>
-          </div>
-          <p class="muted-text">2. Ative o servidor WebSocket do OBS em <b>Ferramentas → Configurações do servidor WebSocket</b> (porta 4455), cole a senha na Doca Ponte e pronto: sempre que abrir o OBS, o controle remoto pelo celular e pela nuvem liga sozinho.</p>
-        </div>
-      </section>
-
-      <!-- ABA PRÓXIMAS FASES -->
-      <section id="tab-proximas" class="tab-panel hidden">
-        <div class="card">
-          <h2>Roadmap da Central KouGa Cloud</h2>
-          <ul class="muted-text" style="line-height:1.8;">
-            <li><b>Fase 1 (Atual):</b> Base na nuvem (Supabase), Login seguro, Ponte OBS via Doca Personalizada, Mixer de Áudio, Cenas, Clipe 15s (Replay Buffer) e Deck PWA com soundboard na nuvem.</li>
-            <li><b>Fase 2:</b> Login OAuth Twitch no navegador, Chat com Ventania de Sakura, Alertas (Seguidor/Membro/Apoio), Avatares PNGtuber com leitura de voz da Ponte e Resgates de Pontos.</li>
-            <li><b>Fase 3:</b> Jogos de Chat (Atravesse o Portão, Duelo de Katana, Chuva de Sakura), Simulador de Teste e Ranking de Selos.</li>
-            <li><b>Fase 4:</b> Palpites WWE + overlay React (1376x774) e Bolão TGA com participação direta pelo link público.</li>
-          </ul>
+          <h2>Endereços Fixos para o OBS Studio</h2>
+          <label class="field"><span>Doca Ponte OBS (Docas Personalizadas)</span><input id="ponte-url" type="text" readonly /></label>
+          <label class="field"><span>Chat no OBS (424×500 / 420×476 / 516×857)</span><input id="chat-url" type="text" readonly /></label>
+          <label class="field"><span>Alertas (856 × 336 · Controlar áudio pelo OBS)</span><input id="alertas-url" type="text" readonly /></label>
+          <label class="field"><span>Avatar PNGtuber (1920 × 1080)</span><input id="avatar-url" type="text" readonly /></label>
+          <label class="field"><span>Resgates de Pontos (1920 × 1080 · Controlar áudio pelo OBS)</span><input id="resgates-url" type="text" readonly /></label>
         </div>
       </section>
     </div>

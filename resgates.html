@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Resgates · Central KouGa</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@700&display=swap');
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: 'Zen Kaku Gothic New', sans-serif;
+      color: #f1ede4;
+    }
+    body.previa { background: #101016; }
+
+    .center-fx {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      pointer-events: none;
+      opacity: 0; transition: opacity 0.25s;
+    }
+    .center-fx.show { opacity: 1; }
+    .kiai-txt {
+      font-family: 'Yuji Syuku', serif;
+      font-size: 140px;
+      color: #e03131;
+      text-shadow: 0 0 30px rgba(224,49,49,0.85), 4px 4px 0 #d4af37;
+      animation: shake 0.35s infinite;
+    }
+    .sub-who {
+      font-size: 32px;
+      background: rgba(11,11,14,0.88);
+      border: 2px solid #d4af37;
+      padding: 8px 24px;
+      border-radius: 999px;
+      margin-top: 12px;
+    }
+    .gongo-disc {
+      width: 240px; height: 240px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff0a8, #d4af37 55%, #7a5c12);
+      border: 8px solid #c92a2a;
+      box-shadow: 0 0 50px rgba(212,175,55,0.7);
+      animation: swing 0.6s ease-in-out infinite alternate;
+    }
+    .reacao-box {
+      position: fixed;
+      right: 36px; bottom: 36px;
+      text-align: center;
+      background: rgba(14,14,20,0.88);
+      border: 2px solid #c92a2a;
+      border-radius: 18px;
+      padding: 18px 24px;
+      opacity: 0; transform: translateY(20px);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    .reacao-box.show { opacity: 1; transform: translateY(0); }
+    .reacao-emoji { font-size: 96px; line-height: 1; }
+    .reacao-nome { font-size: 22px; color: #d4af37; margin-top: 8px; }
+
+    @keyframes shake {
+      0%,100% { transform: translate(0,0) rotate(0); }
+      25% { transform: translate(-6px, 4px) rotate(-2deg); }
+      75% { transform: translate(6px, -4px) rotate(2deg); }
+    }
+    @keyframes swing {
+      from { transform: rotate(-10deg) scale(1); }
+      to   { transform: rotate(10deg) scale(1.06); }
+    }
+  </style>
+</head>
+<body>
+  <div id="fx-center" class="center-fx"></div>
+  <div id="fx-reacao" class="reacao-box"></div>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { createRealtimeBus, isConfigured } from "./assets/js/supabase-client.js";
+    import { playTaiko, playGongo, playSininho } from "./assets/js/sfx.js";
+
+    const q = new URLSearchParams(location.search);
+    if (q.get("previa") === "1") document.body.classList.add("previa");
+    const mudo = q.get("mudo") === "1";
+    const vol = Number(q.get("volume") ?? 0.8);
+
+    const centerEl = document.getElementById("fx-center");
+    const reacaoEl = document.getElementById("fx-reacao");
+
+    const REACOES = {
+      raiva: { emoji: "💢", label: "Raiva" },
+      choro: { emoji: "😭", label: "Choro" },
+      amor:  { emoji: "💖", label: "Amor" },
+      sono:  { emoji: "💤", label: "Sono" },
+      kawarimi: { emoji: "🪵", label: "Kawarimi!" }
+    };
+
+    function norm(s) {
+      return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
+
+    let centerTimer = null;
+    let reacaoTimer = null;
+
+    function triggerResgate(r) {
+      const k = norm(r.acao || r.titulo);
+      const quem = r.nome || "Chat";
+      const texto = r.texto ? ` — "${r.texto.slice(0, 90)}"` : "";
+
+      if (k.includes("kiai")) {
+        centerEl.innerHTML = `<div class="kiai-txt">KIAI!</div><div class="sub-who">${quem}</div>`;
+        centerEl.classList.add("show");
+        if (!mudo) playTaiko(vol);
+        clearTimeout(centerTimer);
+        centerTimer = setTimeout(() => centerEl.classList.remove("show"), 3200);
+      } else if (k.includes("gongo")) {
+        centerEl.innerHTML = `<div class="gongo-disc"></div><div class="sub-who">Gongo por ${quem}</div>`;
+        centerEl.classList.add("show");
+        if (!mudo) playGongo(vol);
+        clearTimeout(centerTimer);
+        centerTimer = setTimeout(() => centerEl.classList.remove("show"), 3500);
+      } else if (k.includes("reverencia")) {
+        centerEl.innerHTML = `<div class="sub-who" style="font-size:40px;padding:18px 36px;">🌸 Obrigado, ${quem}!${texto}</div>`;
+        centerEl.classList.add("show");
+        if (!mudo) playSininho(vol);
+        clearTimeout(centerTimer);
+        centerTimer = setTimeout(() => centerEl.classList.remove("show"), 4500);
+      } else {
+        const key = Object.keys(REACOES).find((rk) => k.includes(rk));
+        if (key) {
+          const rc = REACOES[key];
+          reacaoEl.innerHTML = `<div class="reacao-emoji">${rc.emoji}</div><div class="reacao-nome">${rc.label} · ${quem}</div>`;
+          reacaoEl.classList.add("show");
+          clearTimeout(reacaoTimer);
+          reacaoTimer = setTimeout(() => reacaoEl.classList.remove("show"), (r.duracao || 5) * 1000);
+        }
+      }
+    }
+
+    if (isConfigured()) {
+      createRealtimeBus((p) => {
+        if (p.tipo === "resgate") triggerResgate(p.dados || {});
+      });
+    }
+  </script>
+</body>
+</html>

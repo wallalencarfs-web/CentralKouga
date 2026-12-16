@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Chat · Central KouGa</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Jost:wght@500;700&family=Shippori+Mincho:wght@600;800&family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap');
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: 'Zen Kaku Gothic New', sans-serif;
+      color: #f1ede4;
+    }
+    body.previa { background: #101016; }
+    #chat-list {
+      position: absolute;
+      inset: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .msg {
+      position: relative;
+      background: rgba(14, 14, 20, 0.88);
+      border-left: 4px solid #c92a2a;
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+      animation: sakuraIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      word-wrap: break-word;
+    }
+    .msg.estilo-0 { animation: none; }
+    .msg.estilo-2 { animation: katanaIn 0.32s ease-out forwards; }
+    .msg-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+      font-weight: 700;
+      color: #d4af37;
+    }
+    .msg-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px; height: 16px;
+      border-radius: 4px;
+      background: #9146ff;
+      color: #fff;
+      font-size: 10px;
+    }
+    .msg-text { line-height: 1.35; }
+    .msg-text img.emote { height: 1.35em; vertical-align: middle; margin: 0 2px; }
+
+    .petala {
+      position: fixed;
+      width: 12px; height: 8px;
+      background: radial-gradient(circle at 30% 30%, #ffd6e7, #ff85b3);
+      border-radius: 80% 0 80% 0;
+      pointer-events: none;
+      opacity: 0.9;
+      animation: petalFly 1.6s ease-out forwards;
+    }
+
+    @keyframes sakuraIn {
+      from { opacity: 0; transform: translateX(36px) skewX(-6deg); }
+      to   { opacity: 1; transform: translateX(0) skewX(0); }
+    }
+    @keyframes katanaIn {
+      from { opacity: 0; transform: scaleX(0.2) translateX(-40px); }
+      to   { opacity: 1; transform: scaleX(1) translateX(0); }
+    }
+    @keyframes petalFly {
+      0%   { transform: translate(0, 0) rotate(0deg); opacity: 0.95; }
+      100% { transform: translate(-110px, 65px) rotate(260deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="chat-list"></div>
+  <script src="./config.js"></script>
+  <script type="module">
+    import { createRealtimeBus, isConfigured } from "./assets/js/supabase-client.js";
+
+    const q = new URLSearchParams(location.search);
+    if (q.get("previa") === "1") document.body.classList.add("previa");
+
+    const estilo = q.get("estilo") ?? "1";
+    const someSec = Number(q.get("some") || 0);
+    const fontePx = Number(q.get("fonte") || 17);
+    const usarCores = q.get("cores") === "1";
+    const mostrarIcones = q.get("icones") !== "0";
+    const maxMsgs = Number(q.get("max") || 30);
+    const letra = q.get("letra") || "";
+
+    const list = document.getElementById("chat-list");
+    list.style.fontSize = fontePx + "px";
+    if (letra === "shippori") list.style.fontFamily = "'Shippori Mincho', serif";
+    else if (letra === "jost") list.style.fontFamily = "'Jost', sans-serif";
+    else if (letra === "yuji") list.style.fontFamily = "'Yuji Syuku', serif";
+
+    function spawnPetals() {
+      if (estilo === "0") return;
+      for (let i = 0; i < 4; i++) {
+        const p = document.createElement("div");
+        p.className = "petala";
+        p.style.right = (10 + Math.random() * 40) + "px";
+        p.style.bottom = (20 + Math.random() * 70) + "px";
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 1700);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function addMsg(m) {
+      if (q.get("teste") === "0" && m.plataforma === "teste") return;
+      const el = document.createElement("div");
+      el.className = "msg estilo-" + estilo;
+      if (m.id) el.dataset.id = m.id;
+
+      const corNome = usarCores && m.cor ? m.cor : "#d4af37";
+      const iconHtml = mostrarIcones ? `<span class="msg-icon">${m.plataforma === "teste" ? "T" : "TW"}</span>` : "";
+
+      let bodyHtml = escapeHtml(m.texto || "");
+      if (Array.isArray(m.fragments) && m.fragments.length) {
+        bodyHtml = m.fragments.map((f) => {
+          if (f.type === "emote" && f.emote?.id) {
+            return `<img class="emote" src="https://static-cdn.jtvnw.net/emoticons/v2/${f.emote.id}/default/dark/2.0" alt="" />`;
+          }
+          return escapeHtml(f.text || "");
+        }).join("");
+      }
+
+      el.innerHTML = `<div class="msg-head" style="color:${corNome}">${iconHtml}<span>${escapeHtml(m.nome || "Visitante")}</span></div><div class="msg-text">${bodyHtml}</div>`;
+      list.appendChild(el);
+      spawnPetals();
+
+      while (list.children.length > maxMsgs) list.firstElementChild.remove();
+      if (someSec > 0) setTimeout(() => el.remove(), someSec * 1000);
+    }
+
+    if (isConfigured()) {
+      createRealtimeBus((p) => {
+        if (p.tipo === "chat_msg") addMsg(p.dados);
+        else if (p.tipo === "chat_clear") list.innerHTML = "";
+      });
+    }
+  </script>
+</body>
+</html>

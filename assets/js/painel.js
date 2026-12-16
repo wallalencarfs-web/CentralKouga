@@ -1,7 +1,9 @@
-import { getSupabase, isConfigured, saveLocalConfig, createRealtimeBus, showToast } from "./supabase-client.js";
+import { getSupabase, getStoredConfig, isConfigured, saveLocalConfig, createRealtimeBus, showToast } from "./supabase-client.js";
+import { getTwitchCfg, saveTwitchCfg, clearTwitchToken, parseOAuthHash, startTwitchLogin, TwitchEventSubClient, createTwitchClip } from "./twitch-cloud.js";
 
 let sb = null;
 let bus = null;
+let twitchClient = null;
 let obsState = { online: false, cenaAtual: "", cenas: [], audioInputs: [], fontesPorCena: {} };
 let selectedSceneFilter = "";
 
@@ -10,25 +12,28 @@ const loginBox = document.getElementById("login-box");
 const appContent = document.getElementById("app-content");
 const stCloud = document.getElementById("st-cloud");
 const stObs = document.getElementById("st-obs");
+const stTwitch = document.getElementById("st-twitch");
 const stLive = document.getElementById("st-live");
 const btnLogout = document.getElementById("btn-logout");
 
-// URLs dinâmicas baseadas no endereço hospedado
-const baseUrl = location.href.replace(/\/[^/]*$/, "/");
+// URLs dinâmicas
+const baseUrl = location.href.split("#")[0].split("?")[0].replace(/\/[^/]*$/, "/");
 document.getElementById("deck-url-input").value = baseUrl + "deck.html";
 document.getElementById("deck-som-url").value = baseUrl + "deck-som.html";
 document.getElementById("ponte-url").value = baseUrl + "ponte.html";
+document.getElementById("chat-url").value = baseUrl + "chat.html";
+document.getElementById("alertas-url").value = baseUrl + "alertas.html";
+document.getElementById("avatar-url").value = baseUrl + "avatar.html";
+document.getElementById("resgates-url").value = baseUrl + "resgates.html";
 
 function copyInput(id) {
-  const el = document.getElementById(id);
-  navigator.clipboard.writeText(el.value);
+  navigator.clipboard.writeText(document.getElementById(id).value);
   showToast("Endereço copiado!");
 }
 document.getElementById("btn-copy-deck").onclick = () => copyInput("deck-url-input");
 document.getElementById("btn-copy-deck-som").onclick = () => copyInput("deck-som-url");
-document.getElementById("btn-copy-ponte").onclick = () => copyInput("ponte-url");
 
-// Navegação de abas
+// Abas
 document.querySelectorAll(".tab").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
@@ -38,6 +43,7 @@ document.querySelectorAll(".tab").forEach((btn) => {
   });
 });
 
+// ================= OBS =================
 function renderObs() {
   if (!obsState.online) {
     stObs.className = "pill live";
@@ -45,18 +51,15 @@ function renderObs() {
     stLive.classList.add("hidden");
     return;
   }
-
   stObs.className = "pill ok";
   stObs.innerHTML = `<span class="dot"></span> OBS Online`;
   stLive.classList.toggle("hidden", !obsState.streaming);
   if (obsState.streaming) stLive.className = "pill live";
 
   document.getElementById("replay-info").textContent =
-    `Replay Buffer: ${obsState.replayActive ? "Ligado (pronto para clipar)" : "Desligado no OBS"} · Gravação: ${obsState.recording ? "Gravando" : "Parada"}`;
-
+    `Replay Buffer: ${obsState.replayActive ? "Ligado" : "Desligado"} · Gravação: ${obsState.recording ? "Gravando" : "Parada"}`;
   document.getElementById("btn-restore-audio").classList.toggle("hidden", !obsState.temBackupMudo);
 
-  // Cenas
   const scenesGrid = document.getElementById("scenes-grid");
   scenesGrid.innerHTML = "";
   const activeFilter = selectedSceneFilter || obsState.cenaAtual;
@@ -67,15 +70,12 @@ function renderObs() {
     b.innerHTML = `<span>${c}</span>${c === obsState.cenaAtual ? '<span class="badge-live">NO AR</span>' : ""}`;
     b.onclick = () => {
       selectedSceneFilter = c;
-      if (document.getElementById("chk-switch-scene").checked && bus) {
-        bus.send("obs_set_scene", { cena: c });
-      }
+      if (document.getElementById("chk-switch-scene").checked && bus) bus.send("obs_set_scene", { cena: c });
       renderObs();
     };
     scenesGrid.appendChild(b);
   }
 
-  // Mixer
   const mixerList = document.getElementById("mixer-list");
   mixerList.innerHTML = "";
   const showAll = document.getElementById("chk-show-all-audio").checked;
@@ -88,34 +88,19 @@ function renderObs() {
     return sceneSources.has(inp.nome);
   });
 
-  if (filtered.length === 0) {
-    mixerList.innerHTML = `<p class="muted-text">Nenhuma fonte de áudio visível nesta cena. Marque "Mostrar todas" para ver o mixer completo.</p>`;
-    return;
-  }
-
   for (const inp of filtered) {
     const row = document.createElement("div");
     row.className = "mixer-row" + (inp.mudo ? " muted" : "");
     const dbText = inp.volumeDb <= -99 ? "-∞ dB" : `${inp.volumeDb.toFixed(1)} dB`;
-
     row.innerHTML = `
       <div class="mixer-name">${inp.nome}</div>
       <button class="btn-sm ${inp.mudo ? "btn-danger" : ""}">${inp.mudo ? "MUDO" : "ATIVO"}</button>
       <div class="mixer-controls">
         <input type="range" min="0" max="1" step="0.02" value="${Math.min(1, inp.volumeMul)}" />
         <span class="mixer-db">${dbText}</span>
-      </div>
-    `;
-
-    row.querySelector("button").onclick = () => {
-      if (bus) bus.send("obs_toggle_mute", { fonte: inp.nome });
-    };
-
-    const slider = row.querySelector("input[type=range]");
-    slider.oninput = (e) => {
-      if (bus) bus.send("obs_set_volume", { fonte: inp.nome, volumeMul: Number(e.target.value) });
-    };
-
+      </div>`;
+    row.querySelector("button").onclick = () => bus && bus.send("obs_toggle_mute", { fonte: inp.nome });
+    row.querySelector("input[type=range]").oninput = (e) => bus && bus.send("obs_set_volume", { fonte: inp.nome, volumeMul: Number(e.target.value) });
     mixerList.appendChild(row);
   }
 }
@@ -126,21 +111,180 @@ document.getElementById("btn-restore-audio").onclick = () => bus && bus.send("ob
 document.getElementById("btn-toggle-stream").onclick = () => bus && bus.send("obs_toggle_stream", {});
 document.getElementById("btn-toggle-record").onclick = () => bus && bus.send("obs_toggle_record", {});
 
-const triggerClip = () => {
-  if (!bus) return;
-  bus.send("obs_save_replay", {});
-  showToast("✂ Pedido de clipe enviado ao OBS...");
-};
+async function triggerClip() {
+  if (bus) bus.send("obs_save_replay", {});
+  showToast("✂ Clipando no OBS...");
+  if (getTwitchCfg().accessToken) {
+    try {
+      const clip = await createTwitchClip();
+      document.getElementById("clip-link-box").innerHTML = `Clipe Twitch criado: <a href="${clip.editUrl}" target="_blank">Editar título</a> · <a href="${clip.url}" target="_blank">${clip.url}</a>`;
+      showToast("✂ Clipe criado na Twitch!");
+    } catch (err) {
+      document.getElementById("clip-link-box").textContent = "Twitch: " + err.message;
+    }
+  }
+}
 document.getElementById("btn-clip-top").onclick = triggerClip;
 document.getElementById("btn-clip-obs").onclick = triggerClip;
 
+// ================= TWITCH & CHAT =================
+const chatFeed = document.getElementById("chat-feed");
+function appendFeed(nome, texto) {
+  const line = document.createElement("div");
+  line.style.marginBottom = "4px";
+  line.innerHTML = `<b style="color:#d4af37">${nome}:</b> ${texto}`;
+  chatFeed.appendChild(line);
+  chatFeed.scrollTop = chatFeed.scrollHeight;
+}
+
+const twInput = document.getElementById("tw-client-id");
+twInput.value = getTwitchCfg().clientId || "";
+
+document.getElementById("btn-tw-login").onclick = () => {
+  const cid = twInput.value.trim();
+  if (!cid) return showToast("Informe o Client ID da Twitch.");
+  saveTwitchCfg({ clientId: cid });
+  startTwitchLogin(cid);
+};
+
+async function connectTwitchEventSub() {
+  if (!getTwitchCfg().accessToken) return showToast("Clique em Conectar com a Twitch primeiro.");
+  twitchClient = new TwitchEventSubClient(
+    (tipo, dados) => {
+      if (bus) bus.send(tipo, dados);
+      if (tipo === "chat_msg") {
+        appendFeed(dados.nome, dados.texto);
+        if (dados.mod && dados.texto.trim().toLowerCase() === "!clip") triggerClip();
+      } else if (tipo === "resgate") {
+        showToast(`🎁 Resgate: ${dados.titulo} (${dados.nome})`);
+      }
+    },
+    (status, msg) => {
+      document.getElementById("tw-status-text").textContent = msg;
+      stTwitch.className = "pill " + (status === "online" ? "ok" : status === "connecting" ? "warn" : "live");
+      stTwitch.innerHTML = `<span class="dot"></span> ${status === "online" ? "Twitch ON" : "Twitch OFF"}`;
+    }
+  );
+  try { await twitchClient.connect(); } catch (err) { showToast("Erro Twitch: " + err.message); }
+}
+
+document.getElementById("btn-tw-connect").onclick = connectTwitchEventSub;
+document.getElementById("btn-tw-logout").onclick = () => {
+  twitchClient?.disconnect();
+  clearTwitchToken();
+  stTwitch.className = "pill";
+  stTwitch.innerHTML = `<span class="dot"></span> Twitch OFF`;
+  document.getElementById("tw-status-text").textContent = "Desconectado.";
+};
+
+document.getElementById("btn-chat-test").onclick = () => {
+  const nome = document.getElementById("chat-test-user").value.trim() || "KouGa";
+  const texto = document.getElementById("chat-test-msg").value.trim();
+  if (!texto || !bus) return;
+  bus.send("chat_msg", { nome, texto, plataforma: "teste", cor: "#d4af37" });
+  appendFeed(nome, texto);
+  document.getElementById("chat-test-msg").value = "";
+};
+
+// ================= ALERTAS =================
+document.querySelectorAll("[data-test-alerta]").forEach((btn) => {
+  btn.onclick = () => {
+    const tipo = btn.dataset.testAlerta;
+    const nome = document.getElementById("alerta-test-nome").value.trim() || "KouGa";
+    const det = tipo === "seguidor" ? "Novo seguidor!" : tipo === "membro" ? "Novo membro do canal!" : "Apoiou a live!";
+    if (bus) bus.send("alerta", { tipo, nome, detalhe: det });
+    showToast("Alerta de teste enviado!");
+  };
+});
+
+// ================= AVATARES =================
+async function loadAvatares() {
+  const { data } = await sb.from("avatares").select("*").order("criado_em", { ascending: false });
+  const list = document.getElementById("av-list");
+  list.innerHTML = "";
+  for (const av of data || []) {
+    const row = document.createElement("div");
+    row.className = "mixer-row";
+    row.innerHTML = `
+      <div class="row">
+        <img src="${av.boca_fechada_url}" style="width:42px;height:42px;object-fit:contain;border-radius:6px;background:#0b0b0e;" />
+        <div><b>${av.nome}</b> ${av.ativo ? '<span class="pill ok" style="margin-left:6px;">ATIVO</span>' : ""}</div>
+      </div>
+      <div class="row">
+        <button class="btn-sm btn-gold">Ativar</button>
+        <button class="btn-sm btn-danger">✕</button>
+      </div>`;
+    row.querySelector(".btn-gold").onclick = async () => {
+      await sb.from("avatares").update({ ativo: false }).neq("id", "___");
+      await sb.from("avatares").update({ ativo: true }).eq("id", av.id);
+      if (bus) bus.send("avatar_updated", { id: av.id });
+      loadAvatares();
+    };
+    row.querySelector(".btn-danger").onclick = async () => {
+      await sb.from("avatares").delete().eq("id", av.id);
+      if (bus) bus.send("avatar_updated", {});
+      loadAvatares();
+    };
+    list.appendChild(row);
+  }
+}
+
+document.getElementById("btn-av-save").onclick = async () => {
+  const nome = document.getElementById("av-nome").value.trim() || "Avatar";
+  const f1 = document.getElementById("av-fechada").files[0];
+  const f2 = document.getElementById("av-aberta").files[0];
+  if (!f1 || !f2) return showToast("Envie as duas imagens (boca fechada e boca aberta).");
+  const cfg = getStoredConfig();
+  showToast("Enviando imagens do avatar...");
+  const id = "av_" + Date.now();
+  const up = async (file, tag) => {
+    const ext = file.name.split(".").pop() || "png";
+    const path = `avatares/${id}_${tag}.${ext}`;
+    const { error } = await sb.storage.from(cfg.bucket).upload(path, file, { upsert: true });
+    if (error) throw error;
+    return sb.storage.from(cfg.bucket).getPublicUrl(path).data.publicUrl;
+  };
+  try {
+    const [u1, u2] = await Promise.all([up(f1, "fechada"), up(f2, "aberta")]);
+    await sb.from("avatares").insert({ id, nome, boca_fechada_url: u1, boca_aberta_url: u2, ativo: true });
+    if (bus) bus.send("avatar_updated", { id });
+    document.getElementById("av-nome").value = "";
+    loadAvatares();
+    showToast("Avatar salvo!");
+  } catch (err) { showToast("Erro upload: " + err.message); }
+};
+
+const avLimiar = document.getElementById("av-limiar");
+avLimiar.oninput = () => {
+  document.getElementById("av-limiar-val").textContent = avLimiar.value + "%";
+  if (bus) bus.send("avatar_config", { limiar: Number(avLimiar.value) });
+};
+const btnTalk = document.getElementById("btn-av-talk");
+btnTalk.onmousedown = btnTalk.ontouchstart = () => bus && bus.send("avatar_force_talk", { ativo: true });
+btnTalk.onmouseup = btnTalk.onmouseleave = btnTalk.ontouchend = () => bus && bus.send("avatar_force_talk", { ativo: false });
+document.getElementById("btn-av-show").onclick = () => bus && bus.send("avatar_visibility", { visivel: true });
+
+// ================= RESGATES =================
+document.querySelectorAll("[data-resg]").forEach((btn) => {
+  btn.onclick = () => {
+    if (!bus) return;
+    bus.send("resgate", {
+      titulo: btn.dataset.resg,
+      nome: document.getElementById("resg-nome").value.trim() || "KouGa",
+      texto: document.getElementById("resg-texto").value.trim()
+    });
+    showToast("Resgate disparado: " + btn.dataset.resg);
+  };
+});
+
+// ================= REALTIME & BOOT =================
 function startRealtime() {
   bus = createRealtimeBus((payload) => {
     if (payload.tipo === "obs_state") {
       obsState = payload.dados;
       renderObs();
     } else if (payload.tipo === "obs_replay_saved") {
-      showToast("✂ Clipe de 15s salvo na pasta do OBS!");
+      showToast("✂ Clipe de 15s salvo pelo OBS!");
     }
   }, (status) => {
     if (status === "SUBSCRIBED") {
@@ -151,45 +295,31 @@ function startRealtime() {
   });
 }
 
-// Setup & Auth
 document.getElementById("btn-save-cfg").onclick = () => {
-  const url = document.getElementById("cfg-url").value.trim();
-  const key = document.getElementById("cfg-key").value.trim();
-  if (!url || !key) return showToast("Preencha URL e Anon Key.");
-  saveLocalConfig(url, key);
+  saveLocalConfig(document.getElementById("cfg-url").value, document.getElementById("cfg-key").value);
   location.reload();
 };
-
 document.getElementById("btn-do-login").onclick = async () => {
-  const email = document.getElementById("in-email").value.trim();
-  const password = document.getElementById("in-pass").value;
-  const { error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) {
-    document.getElementById("login-msg").textContent = error.message;
-  } else {
-    location.reload();
-  }
+  const { error } = await sb.auth.signInWithPassword({
+    email: document.getElementById("in-email").value.trim(),
+    password: document.getElementById("in-pass").value
+  });
+  if (error) document.getElementById("login-msg").textContent = error.message;
+  else location.reload();
 };
-
-btnLogout.onclick = async () => {
-  await sb.auth.signOut();
-  location.reload();
-};
+btnLogout.onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
 async function boot() {
-  if (!isConfigured()) {
-    setupBox.classList.remove("hidden");
-    return;
-  }
+  const gotToken = parseOAuthHash();
+  if (!isConfigured()) { setupBox.classList.remove("hidden"); return; }
   sb = getSupabase();
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) {
-    loginBox.classList.remove("hidden");
-    return;
-  }
+  if (!session) { loginBox.classList.remove("hidden"); return; }
   btnLogout.classList.remove("hidden");
   appContent.classList.remove("hidden");
   startRealtime();
+  loadAvatares();
+  if (gotToken || getTwitchCfg().accessToken) connectTwitchEventSub();
 }
 
 boot();
